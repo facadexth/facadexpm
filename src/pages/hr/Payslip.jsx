@@ -135,7 +135,7 @@ export function PayslipSheetView({ record, year, month, period, tenant, otItem, 
       </div>
       <div className="facts">
         <span>วันทำงาน <b>{fv(f.daysWorked, '—')}</b> วัน</span>
-        <span>ลากิจ <b>{fv(f.leavePersonalDays)}</b> วัน</span>
+        <span>ลากิจ <b>{fv(f.leavePersonalDays)}</b> วัน{f.leavePersonalDays > 0 && w.annual_leave_days != null ? ` (รวมทั้งปี ${(Number(f.leavePersonalPriorDays) || 0) + Number(f.leavePersonalDays)}/${w.annual_leave_days} วัน)` : ''}</span>
         <span>ลาป่วย <b>{fv(f.leaveSickDays)}</b> วัน</span>
         <span>OT <b>{fv(f.otHours)}</b> ชม.</span>
         {f.holidayShifts ? <span>กะวันหยุด <b>{f.holidayShifts}</b></span> : null}

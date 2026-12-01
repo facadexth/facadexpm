@@ -41,6 +41,16 @@ export function validatePayItems(items) {
 
 const has = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k)
 
+// Personal-leave days this month that fall past the worker's yearly quota.
+// leavePersonalPriorDays = ลากิจ already taken this year before this month.
+export function unpaidPersonalLeaveDays(worker, att) {
+  const quota = Math.max(0, Number(worker.annual_leave_days) || 0)
+  const prior = Number(att.leavePersonalPriorDays) || 0
+  const now = Number(att.leavePersonalDays) || 0
+  const left = Math.max(0, quota - prior)
+  return Math.max(0, now - left)
+}
+
 export function calculateWorkerPay({ items, worker, amounts = {}, attendance = {}, manual = {}, advancesDue = [], settings = {} }) {
   const errors = validatePayItems(items)
   if (errors.length) throw new Error(`pay_items_invalid: ${JSON.stringify(errors)}`)
@@ -81,7 +91,9 @@ export function calculateWorkerPay({ items, worker, amounts = {}, attendance = {
       case 'unpaid_leave': {
         if (isDaily) return line(item, 0)
         const dr = item.params?.daily_rate_rounding === 'ceil' ? Math.ceil(round2(rate)) : round2(rate)
-        return line(item, round2(att.leavePersonalDays * dr), { quantity: att.leavePersonalDays || null, rate: dr })
+        // ลากิจ inside workers.annual_leave_days (counted from 1 Jan) is paid; only days past it are unpaid.
+        const days = unpaidPersonalLeaveDays(worker, att)
+        return line(item, round2(days * dr), { quantity: days || null, rate: dr })
       }
       default:
         return null

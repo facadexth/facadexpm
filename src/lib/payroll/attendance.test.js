@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { summarizeAttendance, findAssignGaps } from './attendance.js'
+import { summarizeAttendance, findAssignGaps, personalLeaveByWorker } from './attendance.js'
 
 describe('summarizeAttendance', () => {
   const shifts = [
@@ -83,5 +83,16 @@ describe('checkinOt only on counted site shifts', () => {
     const checkinOt = { 'a|2026-10-01': 1, 'a|2026-10-02': 1, 'a|2026-10-03': 1, 'a|2026-10-04': 1 }
     expect(summarizeAttendance({ shifts, otRows: [], requireConfirm: true, checkinOt }).a.otHours).toBe(1)
     expect(summarizeAttendance({ shifts, otRows: [], requireConfirm: false, checkinOt }).a.otHours).toBe(2)
+  })
+})
+
+describe('personalLeaveByWorker', () => {
+  it('counts ลากิจ and legacy leave as half a day per shift, ignores sick leave and work', () => {
+    const shifts = [
+      { worker_id: 'a', type: 'leave_personal' }, { worker_id: 'a', type: 'leave_personal' },
+      { worker_id: 'a', type: 'leave' }, { worker_id: 'a', type: 'leave_sick' },
+      { worker_id: 'b', type: 'site' },
+    ]
+    expect(personalLeaveByWorker(shifts)).toEqual({ a: 1.5 })
   })
 })

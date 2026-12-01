@@ -30,7 +30,7 @@ export function manualFromLines(lines = []) {
   return m
 }
 
-const EMPTY_FACTS = { daysWorked: 0, leavePersonalDays: 0, leaveSickDays: 0, otHours: 0, holidayShifts: 0, officeDays: 0 }
+const EMPTY_FACTS = { daysWorked: 0, leavePersonalDays: 0, leavePersonalPriorDays: 0, leaveSickDays: 0, otHours: 0, holidayShifts: 0, officeDays: 0 }
 
 export function buildPayrollRun({ items, workers, amountsByWorker = {}, attendanceByWorker = {}, manualByWorker = {}, advancesDueByWorker = {}, settings = {} }) {
   return workers.map(worker => {

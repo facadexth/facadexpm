@@ -2,7 +2,7 @@
 // All money math stays in calc.js/run.js.
 import { supabase } from '../supabase.js'
 import { monthRange } from './period.js'
-import { summarizeAttendance, findAssignGaps } from './attendance.js'
+import { summarizeAttendance, findAssignGaps, personalLeaveByWorker } from './attendance.js'
 import { buildCheckinDays, otByWorkerDate } from '../checkinDay.js'
 import { advancesDueFor, manualFromLines, buildPayrollRun, diffRuns } from './run.js'
 
@@ -36,7 +36,7 @@ export async function loadPayrollMonth(year, month) {
     supabase.from('worker_pay_item_amounts').select('worker_id, pay_item_id, amount').then(must),
     supabase.from('payroll_periods').select('*').eq('year', year).eq('month', month).maybeSingle().then(must),
     supabase.from('salary_records')
-      .select('id, worker_id, net_pay, paid_date, facts, workers(name, nickname, position, employee_code, bank_code, bank_account_no, bank_account_name, bank_branch_code), salary_record_lines(*)')
+      .select('id, worker_id, net_pay, paid_date, facts, workers(name, nickname, position, employee_code, annual_leave_days, bank_code, bank_account_no, bank_account_name, bank_branch_code), salary_record_lines(*)')
       .eq('year', year).eq('month', month).then(must),
     fetchAllPages(() => supabase.from('worker_assignments').select('id, worker_id, type, shift, ot_hours, date, confirmed_at').gte('date', from).lte('date', to)),
     fetchAllPages(() => supabase.from('worker_ot').select('id, worker_id, ot_hours, date').gte('date', from).lte('date', to)),
@@ -62,7 +62,9 @@ export async function loadPayrollMonth(year, month) {
   for (const r of records) manualByWorker[r.worker_id] = manualFromLines(r.salary_record_lines)
   const inputs = {
     items, workers, amountsByWorker, manualByWorker,
-    attendanceByWorker: summarizeAttendance({ shifts, otRows, holidayDates: holidays.map(h => h.date), requireConfirm: setting('require_checkin_confirmation') === 'true', checkinOt }),
+    attendanceByWorker: withPriorLeave(
+      summarizeAttendance({ shifts, otRows, holidayDates: holidays.map(h => h.date), requireConfirm: setting('require_checkin_confirmation') === 'true', checkinOt }),
+      await loadPriorPersonalLeave(year, from)),
     advancesDueByWorker: advancesDueFor({ advances, priorLines, year, month }),
     settings: { holidayMultiplier: parseFloat(setting('holiday_pay_multiplier')) || 1.5 },
   }
@@ -70,6 +72,21 @@ export async function loadPayrollMonth(year, month) {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   const assignGaps = findAssignGaps({ workers: workers.filter(w => !w.inactive), shifts, holidayDates: holidays.map(h => h.date), year, month, today })
   return { period, items, workers, records, advances, advanceLines: priorLines, inputs, assignGaps }
+}
+
+// ลากิจ already taken this year before the payroll month, so calc.js can pay leave still inside
+// workers.annual_leave_days and deduct only days past it (owner 2026-12-01).
+async function loadPriorPersonalLeave(year, from) {
+  if (from <= `${year}-01-01`) return {}
+  const rows = await fetchAllPages(() => supabase.from('worker_assignments').select('id, worker_id, type')
+    .in('type', ['leave_personal', 'leave']).gte('date', `${year}-01-01`).lt('date', from))
+  return personalLeaveByWorker(rows)
+}
+
+function withPriorLeave(attendance, prior) {
+  const out = { ...attendance }
+  for (const [id, days] of Object.entries(prior)) out[id] = { ...(out[id] || {}), leavePersonalPriorDays: days }
+  return out
 }
 
 // "คิด OT จากเวลาเช็คอิน" (app_settings ot_from_checkin = 'true', default off): OT per

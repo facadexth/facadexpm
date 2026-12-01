@@ -59,3 +59,11 @@ export function findAssignGaps({ workers, shifts, holidayDates = [], year, month
   }
   return out
 }
+
+// ลากิจ taken earlier in the year (1 Jan up to the day before the payroll month), per worker.
+// Same counting rule as summarizeAttendance and useLeaveQuotaUsage: 1 shift = 0.5 day, legacy 'leave' counts.
+export function personalLeaveByWorker(shifts = []) {
+  const out = {}
+  for (const s of shifts) if (s.type === 'leave_personal' || s.type === 'leave') out[s.worker_id] = (out[s.worker_id] || 0) + 0.5
+  return out
+}

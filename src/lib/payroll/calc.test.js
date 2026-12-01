@@ -25,6 +25,25 @@ describe('calculateWorkerPay', () => {
     const r = calculateWorkerPay({ items: ITEMS, worker: monthly(), attendance: { leavePersonalDays: 2 } })
     expect(amountOf(r, 'unpaid_leave')).toBe(1678)
   })
+  // Owner 2026-12-01 (อ่อง, Nov 2026): ลากิจ inside the yearly quota is paid; only days past it are unpaid.
+  it('pays personal leave that is still inside the yearly quota', () => {
+    const r = calculateWorkerPay({ items: ITEMS, worker: monthly({ annual_leave_days: 9 }), attendance: { leavePersonalDays: 1, leavePersonalPriorDays: 4 } })
+    expect(amountOf(r, 'unpaid_leave')).toBe(0)
+  })
+  it('deducts only the personal-leave days past the quota', () => {
+    const r = calculateWorkerPay({ items: ITEMS, worker: monthly({ annual_leave_days: 6 }), attendance: { leavePersonalDays: 3, leavePersonalPriorDays: 4.5 } })
+    const l = r.lines.find(x => x.pay_item_id === 'unpaid_leave')
+    expect(l.quantity).toBe(1.5)
+    expect(l.amount).toBe(1258.5) // 1.5 × ceil(25145/30)=839
+  })
+  it('deducts every day once the quota was used up in earlier months', () => {
+    const r = calculateWorkerPay({ items: ITEMS, worker: monthly({ annual_leave_days: 6 }), attendance: { leavePersonalDays: 2, leavePersonalPriorDays: 7 } })
+    expect(amountOf(r, 'unpaid_leave')).toBe(1678)
+  })
+  it('a worker with no quota set has every personal-leave day deducted', () => {
+    const r = calculateWorkerPay({ items: ITEMS, worker: monthly({ annual_leave_days: null }), attendance: { leavePersonalDays: 2 } })
+    expect(amountOf(r, 'unpaid_leave')).toBe(1678)
+  })
   it('never deducts sick leave', () => {
     const r = calculateWorkerPay({ items: ITEMS, worker: monthly(), attendance: { leaveSickDays: 3 } })
     expect(amountOf(r, 'unpaid_leave')).toBe(0)
